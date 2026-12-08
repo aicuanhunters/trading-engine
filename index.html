@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Engine</title>
+<style>
+  :root{
+    --bg:#050506; --panel:#0d0d10; --panel-2:#111114;
+    --line:#1e1e24; --line-soft:#17171c;
+    --text:#f4f4f6; --text-dim:#b8b8c0; --muted:#6f6f7a;
+    --gold:#e6c47a; --gold-soft:#b8954f;
+    --buy:#4ade80; --sell:#f87171; --neutral:#8e8e98;
+    --sans:"Inter","Segoe UI",system-ui,sans-serif;
+    --mono:"IBM Plex Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(900px 500px at 50% -20%,#101014 0%,transparent 60%),var(--bg);
+    color:var(--text); font-family:var(--sans);
+    min-height:100vh; display:flex; justify-content:center;
+    padding:44px 20px 64px;
+  }
+  .wrap{width:100%;max-width:1000px}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;padding-bottom:22px;margin-bottom:28px;border-bottom:1px solid var(--line)}
+  .brand h1{font-size:22px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .brand h1 .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--gold),var(--gold-soft));display:inline-flex;align-items:center;justify-content:center;color:#050506;font-weight:800;font-size:14px}
+  .brand p{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+  .status{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;background:var(--panel);border:1px solid var(--line);border-radius:999px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim)}
+  .status .dot{width:7px;height:7px;border-radius:50%;background:var(--buy);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+  .panel{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:20px}
+  .panel-title{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-soft);margin-bottom:16px;font-weight:600}
+  .fields{display:grid;grid-template-columns:1.3fr 1fr auto;gap:16px;align-items:end}
+  .field label{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px}
+  .field .control{position:relative;display:flex;align-items:center}
+  .field input,.field select{width:100%;background:#030304;border:1px solid var(--line);border-radius:10px;color:var(--text);font-family:var(--mono);font-size:14px;padding:13px 16px;outline:none}
+  .field select{cursor:pointer;padding-right:42px;appearance:none}
+  .field input:focus,.field select:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(230,196,122,.15)}
+  .field .chevron{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:14px;height:14px;pointer-events:none;color:var(--gold)}
+  .field .chevron svg{display:block;width:100%;height:100%}
+  .search-wrap{position:relative;margin-bottom:8px}
+  .search-wrap input{width:100%;background:#030304;border:1px solid var(--line-soft);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12px;padding:9px 12px 9px 32px;outline:none}
+  .search-wrap input:focus{border-color:var(--gold)}
+  .search-wrap .ico{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--muted)}
+  .search-wrap .ico svg{display:block;width:100%;height:100%}
+  .analyze-btn{height:48px;padding:0 26px;background:linear-gradient(180deg,#f0cf86,var(--gold));color:#050506;border:none;border-radius:10px;font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:filter .15s, transform .1s}
+  .analyze-btn:hover{filter:brightness(1.05)}
+  .analyze-btn:active{transform:translateY(1px)}
+  .analyze-btn:disabled{opacity:.5;cursor:wait}
+  .card{background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:26px 28px;margin-bottom:18px;position:relative}
+
+  /* ===== SIGNAL CARD (MODERN) ===== */
+  .signal-card{padding:0;overflow:hidden}
+  .signal-main{
+    display:grid;
+    grid-template-columns:1.4fr 1fr;
+    gap:0;
+  }
+  .signal-left{
+    padding:28px 30px;
+    border-right:1px solid var(--line-soft);
+  }
+  .signal-right{
+    padding:28px 30px;
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    background:rgba(0,0,0,.15);
+  }
+  .sig-eyebrow{
+    font-size:10px;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--muted);font-weight:600;margin-bottom:14px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .sig-eyebrow .pulse-dot{
+    width:6px;height:6px;border-radius:50%;background:currentColor;
+    animation:pulse 2s infinite;
+  }
+  .sig-value{
+    font-size:56px;font-weight:800;line-height:1;letter-spacing:-.03em;
+    font-variant-numeric:tabular-nums;
+  }
+  .sig-value.buy{color:var(--buy)} .sig-value.sell{color:var(--sell)} .sig-value.neutral{color:var(--neutral)}
+  .sig-sub{
+    margin-top:12px;font-size:12px;color:var(--muted);
+    letter-spacing:.04em;
+  }
+  .ring-wrap{
+    position:relative;width:110px;height:110px;
+  }
+  .ring-wrap svg{transform:rotate(-90deg)}
+  .ring-bg{fill:none;stroke:var(--line);stroke-width:6}
+  .ring-fg{fill:none;stroke:var(--gold);stroke-width:6;stroke-linecap:round;transition:stroke-dasharray .6s ease, stroke .3s}
+  .ring-fg.buy{stroke:var(--buy)} .ring-fg.sell{stroke:var(--sell)} .ring-fg.neutral{stroke:var(--neutral)}
+  .ring-label{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+  }
+  .ring-num{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+  .ring-cap{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+  .ring-title{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);margin-top:14px;font-weight:600}
+
+  /* tally pills */
+  .tally-row{
+    display:flex;gap:8px;
+    padding:16px 30px;
+    border-top:1px solid var(--line-soft);
+    background:rgba(0,0,0,.12);
+  }
+  .tally-pill{
+    flex:1;display:flex;align-items:center;justify-content:space-between;
+    padding:10px 14px;border-radius:8px;
+    background:#0a0a0c;border:1px solid var(--line-soft);
+  }
+  .tally-pill .label{
+    font-size:9px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--muted);font-weight:600;
+  }
+  .tally-pill .val{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+  .tally-pill .val.buy{color:var(--buy)} .tally-pill .val.sell{color:var(--sell)} .tally-pill .val.neutral{color:var(--neutral)}
+
+  /* levels row */
+  .levels{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    border-top:1px solid var(--line-soft);
+  }
+  .levels > div{
+    padding:16px 20px;
+    border-right:1px solid var(--line-soft);
+    background:#0a0a0c;
+  }
+  .levels > div:last-child{border-right:none}
+  .levels .k{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .levels .v{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* ===== INDICATOR CARD (SCROLLABLE) ===== */
+  .indicator-card{padding:0;overflow:hidden}
+  .indicator-header{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:18px 26px;
+    border-bottom:1px solid var(--line);
+    position:sticky;top:0;z-index:2;
+    background:linear-gradient(180deg,var(--panel-2),#131316);
+  }
+  .indicator-header .title{
+    font-size:13px;font-weight:600;letter-spacing:.02em;
+  }
+  .indicator-header .count{
+    font-size:10px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--muted);font-weight:600;
+  }
+  .voter-scroll{
+    max-height:420px;
+    overflow-y:auto;
+    scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;
+  }
+  .voter-scroll::-webkit-scrollbar{width:8px}
+  .voter-scroll::-webkit-scrollbar-track{background:transparent}
+  .voter-scroll::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+  .voter-scroll::-webkit-scrollbar-thumb:hover{background:#2a2a32}
+  .voter-head{
+    display:grid;grid-template-columns:1.3fr 1.6fr 90px;gap:14px;
+    padding:12px 26px;
+    border-bottom:1px solid var(--line-soft);
+    background:#0a0a0c;
+    position:sticky;top:0;z-index:1;
+  }
+  .voter-head .sig-label{margin:0}
+  .voter-row{
+    display:grid;grid-template-columns:1.3fr 1.6fr 90px;gap:14px;align-items:center;
+    padding:10px 26px;
+    border-bottom:1px solid var(--line-soft);
+    font-size:12px;
+  }
+  .voter-row:last-child{border-bottom:none}
+  .voter-name{font-weight:500} .voter-name small{display:block;font-size:10px;color:var(--muted);font-weight:400;margin-top:2px}
+  .voter-state{font-size:10.5px;text-transform:uppercase;color:var(--muted);line-height:1.4}
+  .vote-pill{display:inline-flex;align-items:center;justify-content:center;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.12em;border:1px solid currentColor;min-width:62px}
+  .vote-pill.buy{color:var(--buy);background:rgba(74,222,128,.08)}
+  .vote-pill.sell{color:var(--sell);background:rgba(248,113,113,.08)}
+  .vote-pill.neutral{color:var(--neutral);background:rgba(142,142,152,.06)}
+
+  /* chart */
+  .chart-card{padding:22px 24px 18px}
+  .chart-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line-soft)}
+  .chart-title{font-size:13px;font-weight:600} .chart-title small{display:block;font-size:10px;color:var(--muted);margin-top:5px;text-transform:uppercase}
+  .chart-meta{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+  .chart-meta b{color:var(--text-dim)}
+  .chart-wrap{position:relative;width:100%;height:230px;background:#030304;border:1px solid var(--line-soft);border-radius:10px;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  .chart-badge{position:absolute;top:12px;right:12px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;padding:5px 11px;border:1px solid currentColor;border-radius:999px;background:rgba(5,5,6,.8)}
+  .chart-badge.buy{color:var(--buy)} .chart-badge.sell{color:var(--sell)} .chart-badge.neutral{color:var(--neutral)}
+
+  .foot{margin-top:28px;padding-top:20px;border-top:1px solid var(--line-soft);text-align:center;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);line-height:2}
+
+  /* loading overlay */
+  .loading-overlay{
+    position:absolute;inset:0;
+    background:rgba(5,5,6,.88);
+    backdrop-filter:blur(3px);
+    display:none;
+    align-items:center;justify-content:center;
+    flex-direction:column;gap:16px;
+    z-index:10;border-radius:14px;
+  }
+  .loading-overlay.active{display:flex}
+  .loader{
+    width:44px;height:44px;
+    border:3px solid rgba(230,196,122,.15);
+    border-top-color:var(--gold);
+    border-radius:50%;
+    animation:spin 0.8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .loading-text{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold);animation:blink 1.4s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
+  .loading-sub{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+
+  @media (max-width:640px){
+    .fields{grid-template-columns:1fr}
+    .analyze-btn{width:100%}
+    .signal-main{grid-template-columns:1fr}
+    .signal-left{border-right:none;border-bottom:1px solid var(--line-soft)}
+    .levels{grid-template-columns:repeat(2,1fr)}
+    .levels > div:nth-child(2n){border-right:none}
+    .voter-head,.voter-row{grid-template-columns:1.2fr 60px 1fr;padding-left:16px;padding-right:16px}
+    .voter-state{display:none}
+    .tally-row{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="brand">
+      <h1><span class="mark">T</span>Trading Engine</h1>
+      <p>Bias · Pressure · Volume</p>
+    </div>
+    <div class="status"><span class="dot"></span><span id="liveLabel">READY</span></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Market Selection</div>
+    <div class="fields">
+      <div class="field">
+        <label for="symbol">Trading Pair</label>
+        <div class="search-wrap">
+          <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input id="pairSearch" type="text" placeholder="Cari pair…" autocomplete="off">
+        </div>
+        <div class="control">
+          <select id="symbol"></select>
+          <span class="chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg></span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="tf">Timeframe</label>
+        <div class="control">
+          <select id="tf">
+            <option value="1min">1 Menit</option>
+            <option value="5min">5 Menit</option>
+            <option value="15min">15 Menit</option>
+            <option value="30min">30 Menit</option>
+            <option value="1h" selected>1 Jam</option>
+            <option value="4h">4 Jam</option>
+            <option value="1day">1 Hari</option>
+            <option value="1week">1 Minggu</option>
+          </select>
+          <span class="chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg></span>
+        </div>
+      </div>
+      <div class="field">
+        <label style="visibility:hidden">Action</label>
+        <button id="go" class="analyze-btn">Analisa Pasar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGNAL CARD MODERN -->
+  <div class="card signal-card" id="signalCard">
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="loader"></div>
+      <div class="loading-text">Menganalisa Pasar</div>
+      <div class="loading-sub">Menghitung indikator…</div>
+    </div>
+
+    <div class="signal-main">
+      <div class="signal-left">
+        <div class="sig-eyebrow"><span class="pulse-dot"></span>Final Signal</div>
+        <div id="sigValue" class="sig-value neutral">—</div>
+        <div class="sig-sub" id="sigSub">Menunggu analisa pasar</div>
+      </div>
+      <div class="signal-right">
+        <div class="ring-wrap">
+          <svg width="110" height="110" viewBox="0 0 110 110">
+            <circle class="ring-bg" cx="55" cy="55" r="48"/>
+            <circle id="ringFg" class="ring-fg neutral" cx="55" cy="55" r="48"
+              stroke-dasharray="0 302" stroke-dashoffset="0"/>
+          </svg>
+          <div class="ring-label">
+            <div class="ring-num" id="confNum">—</div>
+            <div class="ring-cap">consensus</div>
+          </div>
+        </div>
+        <div class="ring-title">Buy vs Sell</div>
+      </div>
+    </div>
+
+    <div class="tally-row">
+      <div class="tally-pill">
+        <span class="label">Buy</span>
+        <span class="val buy" id="tallyBuy">0</span>
+      </div>
+      <div class="tally-pill">
+        <span class="label">Sell</span>
+        <span class="val sell" id="tallySell">0</span>
+      </div>
+      <div class="tally-pill">
+        <span class="label">Neutral</span>
+        <span class="val neutral" id="tallyNeutral">0</span>
+      </div>
+    </div>
+
+    <div class="levels">
+      <div><div class="k">Price</div><div id="lvlPrice" class="v">—</div></div>
+      <div><div class="k">Entry Zone</div><div id="lvlEntry" class="v">—</div></div>
+      <div><div class="k">Stop</div><div id="lvlStop" class="v">—</div></div>
+      <div><div class="k">TP1</div><div id="lvlTp1" class="v">—</div></div>
+      <div><div class="k">TP2</div><div id="lvlTp2" class="v">—</div></div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card chart-card">
+    <div class="chart-head">
+      <div class="chart-title">Price Flow <small>Animated line · follows final signal</small></div>
+      <div class="chart-meta"><span>Mode <b id="chartMode">—</b></span><span>Consensus <b id="chartBias">—</b></span></div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chartCanvas"></canvas>
+      <div id="chartBadge" class="chart-badge neutral">—</div>
+    </div>
+  </div>
+
+  <!-- INDICATOR CARD SCROLLABLE -->
+  <div class="card indicator-card">
+    <div class="indicator-header">
+      <div class="title">Indicator Breakdown</div>
+      <div class="count" id="indicatorCount">0 indikator</div>
+    </div>
+    <div class="voter-scroll">
+      <div class="voter-head">
+        <div class="sig-label">Indicator</div>
+        <div class="sig-label">Reading</div>
+        <div class="sig-label" style="text-align:right">Vote</div>
+      </div>
+      <div id="voterList"></div>
+    </div>
+  </div>
+
+  <div class="foot">Not investment advice</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const TD_KEY = "6b80b1aab6174949bdf77eade950c8fa";
+const TD_BASE = "https://api.twelvedata.com";
+
+const CRYPTO_LIST = ["BTCUSD","ETHUSD","BNBUSD","SOLUSD","XRPUSD","ADAUSD","DOGEUSD","AVAXUSD","DOTUSD","LINKUSD","MATICUSD","LTCUSD","TRXUSD"];
+const PAIRS = {
+  "Forex — Major": ["EURUSD","GBPUSD","USDJPY","USDCHF","USDCAD","AUDUSD","NZDUSD"],
+  "Forex — Minor": ["EURGBP","EURJPY","EURCHF","EURCAD","EURAUD","EURNZD","GBPJPY","GBPCHF","GBPCAD","GBPAUD","GBPNZD","AUDJPY","AUDCHF","AUDCAD","AUDNZD","NZDJPY","NZDCHF","NZDCAD","CADJPY","CADCHF","CHFJPY"],
+  "Forex — Exotic": ["USDTRY","USDZAR","USDMXN","USDSGD","USDHKD","USDNOK","USDSEK","USDDKK","USDPLN","USDHUF","USDCZK","EURTRY","EURPLN","EURSEK","EURNOK","EURHUF","EURCZK","GBPTRY","GBPZAR","GBPSGD","GBPNOK","GBPSEK","AUDMXN","AUDZAR","AUDSGD","AUDNOK","AUDSEK","NZDSGD","NZDMXN","NZDZAR","CADMXN","CHFSGD","CHFZAR","SGDJPY","TRYJPY","ZARJPY","MXNJPY"],
+  "Metals": ["XAUUSD"],
+  "Crypto": CRYPTO_LIST
+};
+
+function toTdSymbol(pair){
+  if(pair.length === 6) return pair.slice(0,3) + "/" + pair.slice(3);
+  return pair;
+}
+
+const TF_MAP = { "1min":"1min","5min":"5min","15min":"15min","30min":"30min","1h":"1h","4h":"4h","1day":"1day","1week":"1week" };
+
+async function getRealCandles(pair, tf){
+  const apiSymbol = toTdSymbol(pair);
+  const interval = TF_MAP[tf] || "1h";
+  const url = `${TD_BASE}/time_series?symbol=${encodeURIComponent(apiSymbol)}&interval=${interval}&outputsize=300&apikey=${TD_KEY}`;
+
+  const res = await fetch(url);
+  if(!res.ok) throw new Error("HTTP " + res.status);
+
+  const json = await res.json();
+  if(json.status === "error") throw new Error(json.message || "API error");
+  if(!json.values || !Array.isArray(json.values)) throw new Error("Format response tidak dikenali");
+
+  const candles = json.values.map(v => ({
+    open: +v.open, high: +v.high, low: +v.low, close:+v.close, volume: +(v.volume || 0)
+  })).filter(c => !isNaN(c.close) && c.close > 0);
+
+  candles.reverse();
+  if(candles.length < 60) throw new Error("Data historis tidak cukup ("+candles.length+" candle)");
+  return candles;
+}
+
+/* ===== INDIKATOR DASAR ===== */
+function ema(values, period){
+  const k = 2/(period+1); const out = [];
+  let prev = values.slice(0,period).reduce((a,b)=>a+b,0)/period;
+  out[period-1] = prev;
+  for(let i=period;i<values.length;i++){ prev = values[i]*k + prev*(1-k); out[i] = prev; }
+  return out;
+}
+function sma(values, period){
+  const out=[]; let sum=0;
+  for(let i=0;i<values.length;i++){ sum += values[i]; if(i>=period) sum -= values[i-period]; if(i>=period-1) out[i] = sum/period; }
+  return out;
+}
+function stdev(values, period){
+  const out=[];
+  for(let i=period-1;i<values.length;i++){
+    let mean=0; for(let j=i-period+1;j<=i;j++) mean += values[j]; mean /= period;
+    let v=0; for(let j=i-period+1;j<=i;j++) v += (values[j]-mean)**2;
+    out[i] = Math.sqrt(v/period);
+  }
+  return out;
+}
+
+/* ===== 50 VOTERS ===== */
+function vEMA20(c){ const cl=c.map(x=>x.close); const e=ema(cl,20); const i=cl.length-1; if(e[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>e[i]?{vote:"BUY",reading:"di atas EMA20"}:cl[i]<e[i]?{vote:"SELL",reading:"di bawah EMA20"}:{vote:"NEUTRAL",reading:"di EMA20"}; }
+function vEMA50(c){ const cl=c.map(x=>x.close); const e=ema(cl,50); const i=cl.length-1; const p=e[i-5]; if(e[i]===undefined||p===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; if(cl[i]>e[i]&&e[i]>p) return {vote:"BUY",reading:"di atas EMA50, naik"}; if(cl[i]<e[i]&&e[i]<p) return {vote:"SELL",reading:"di bawah EMA50, turun"}; return {vote:"NEUTRAL",reading:"di sekitar EMA50"}; }
+function vEMA100(c){ const cl=c.map(x=>x.close); const e=ema(cl,100); const i=cl.length-1; if(e[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>e[i]?{vote:"BUY",reading:"di atas EMA100"}:cl[i]<e[i]?{vote:"SELL",reading:"di bawah EMA100"}:{vote:"NEUTRAL",reading:"di EMA100"}; }
+function vEMA200(c){ const cl=c.map(x=>x.close); const e=ema(cl,200); const i=cl.length-1; if(e[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>e[i]?{vote:"BUY",reading:"di atas EMA200"}:cl[i]<e[i]?{vote:"SELL",reading:"di bawah EMA200"}:{vote:"NEUTRAL",reading:"di EMA200"}; }
+function vSMA20(c){ const cl=c.map(x=>x.close); const s=sma(cl,20); const i=cl.length-1; if(s[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>s[i]?{vote:"BUY",reading:"di atas SMA20"}:cl[i]<s[i]?{vote:"SELL",reading:"di bawah SMA20"}:{vote:"NEUTRAL",reading:"di SMA20"}; }
+function vSMA50(c){ const cl=c.map(x=>x.close); const s=sma(cl,50); const i=cl.length-1; if(s[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>s[i]?{vote:"BUY",reading:"di atas SMA50"}:cl[i]<s[i]?{vote:"SELL",reading:"di bawah SMA50"}:{vote:"NEUTRAL",reading:"di SMA50"}; }
+function vSMA200(c){ const cl=c.map(x=>x.close); const s=sma(cl,200); const i=cl.length-1; if(s[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; return cl[i]>s[i]?{vote:"BUY",reading:"di atas SMA200"}:cl[i]<s[i]?{vote:"SELL",reading:"di bawah SMA200"}:{vote:"NEUTRAL",reading:"di SMA200"}; }
+function vCross(c){ const cl=c.map(x=>x.close); const e50=ema(cl,50), e200=ema(cl,200); const i=cl.length-1; if(e50[i]===undefined||e200[i]===undefined) return {vote:"NEUTRAL",reading:"data kurang"}; if(e50[i]>e200[i]) return {vote:"BUY",reading:"golden cross (50>200)"}; if(e50[i]<e200[i]) return {vote:"SELL",reading:"death cross (50<200)"}; return {vote:"NEUTRAL",reading:"cross seimbang"}; }
+function vRSI(c){ const cl=c.map(x=>x.close); const p=14; let g=0,l=0; for(let i=1;i<=p;i++){const d=cl[i]-cl[i-1]; if(d>=0)g+=d; else l-=d;} let ag=g/p,al=l/p; for(let i=p+1;i<cl.length;i++){const d=cl[i]-cl[i-1]; const gg=d>0?d:0,ll=d<0?-d:0; ag=(ag*(p-1)+gg)/p; al=(al*(p-1)+ll)/p;} const rs=al===0?100:ag/al; const r=100-100/(1+rs); if(r<30)return{vote:"BUY",reading:"RSI "+r.toFixed(0)+" oversold"}; if(r>70)return{vote:"SELL",reading:"RSI "+r.toFixed(0)+" overbought"}; return{vote:"NEUTRAL",reading:"RSI "+r.toFixed(0)}; }
+function vRSI7(c){ const cl=c.map(x=>x.close); const p=7; let g=0,l=0; for(let i=1;i<=p;i++){const d=cl[i]-cl[i-1]; if(d>=0)g+=d; else l-=d;} let ag=g/p,al=l/p; for(let i=p+1;i<cl.length;i++){const d=cl[i]-cl[i-1]; const gg=d>0?d:0,ll=d<0?-d:0; ag=(ag*(p-1)+gg)/p; al=(al*(p-1)+ll)/p;} const rs=al===0?100:ag/al; const r=100-100/(1+rs); if(r<25)return{vote:"BUY",reading:"RSI7 "+r.toFixed(0)+" oversold"}; if(r>75)return{vote:"SELL",reading:"RSI7 "+r.toFixed(0)+" overbought"}; return{vote:"NEUTRAL",reading:"RSI7 "+r.toFixed(0)}; }
+function vMACD(c){ const cl=c.map(x=>x.close); const e12=ema(cl,12),e26=ema(cl,26); const ml=[]; for(let i=0;i<cl.length;i++) if(e12[i]!==undefined&&e26[i]!==undefined) ml[i]=e12[i]-e26[i]; const v=ml.filter(x=>x!==undefined); const sig=ema(v,9); const i=v.length-1; if(sig[i]===undefined) return{vote:"NEUTRAL",reading:"data kurang"}; const h=v[i]-sig[i], hp=v[i-1]-sig[i-1]; if(h>0&&h>hp)return{vote:"BUY",reading:"MACD naik"}; if(h<0&&h<hp)return{vote:"SELL",reading:"MACD turun"}; return{vote:"NEUTRAL",reading:"MACD flat"}; }
+function vMACDHist(c){ const cl=c.map(x=>x.close); const e12=ema(cl,12),e26=ema(cl,26); const ml=[]; for(let i=0;i<cl.length;i++) if(e12[i]!==undefined&&e26[i]!==undefined) ml[i]=e12[i]-e26[i]; const v=ml.filter(x=>x!==undefined); const sig=ema(v,9); const i=v.length-1; if(sig[i]===undefined) return{vote:"NEUTRAL",reading:"data kurang"}; const h=v[i]-sig[i]; if(h>0)return{vote:"BUY",reading:"histogram positif"}; if(h<0)return{vote:"SELL",reading:"histogram negatif"}; return{vote:"NEUTRAL",reading:"histogram nol"}; }
+function vBB(c){ const cl=c.map(x=>x.close); const m=sma(cl,20), sd=stdev(cl,20); const i=cl.length-1; if(m[i]===undefined||sd[i]===undefined) return{vote:"NEUTRAL",reading:"data kurang"}; const up=m[i]+2*sd[i], lo=m[i]-2*sd[i]; if(cl[i]<=lo)return{vote:"BUY",reading:"di lower band"}; if(cl[i]>=up)return{vote:"SELL",reading:"di upper band"}; return{vote:"NEUTRAL",reading:"di dalam band"}; }
+function vBBPercent(c){ const cl=c.map(x=>x.close); const m=sma(cl,20), sd=stdev(cl,20); const i=cl.length-1; if(m[i]===undefined||sd[i]===undefined) return{vote:"NEUTRAL",reading:"data kurang"}; const up=m[i]+2*sd[i], lo=m[i]-2*sd[i]; if(up===lo) return{vote:"NEUTRAL",reading:"band flat"}; const pb=(cl[i]-lo)/(up-lo); if(pb<0.2)return{vote:"BUY",reading:"%B "+pb.toFixed(2)+" rendah"}; if(pb>0.8)return{vote:"SELL",reading:"%B "+pb.toFixed(2)+" tinggi"}; return{vote:"NEUTRAL",reading:"%B "+pb.toFixed(2)}; }
+function vBBWidth(c){ const cl=c.map(x=>x.close); const m=sma(cl,20), sd=stdev(cl,20); const i=cl.length-1; if(m[i]===undefined||sd[i]===undefined||m[i]===0) return{vote:"NEUTRAL",reading:"data kurang"}; const w=(4*sd[i])/m[i]; if(w<0.02)return{vote:"BUY",reading:"band squeeze (breakout soon)"}; return{vote:"NEUTRAL",reading:"width normal"}; }
+function vStochK(c){ const p=14; const n=c.length; if(n<p)return{vote:"NEUTRAL",reading:"data kurang"}; let hh=-Infinity,ll=Infinity; for(let i=n-p;i<n;i++){if(c[i].high>hh)hh=c[i].high;if(c[i].low<ll)ll=c[i].low;} const cl=c[n-1].close; if(hh===ll)return{vote:"NEUTRAL",reading:"flat"}; const k=(cl-ll)/(hh-ll)*100; if(k<20)return{vote:"BUY",reading:"%K "+k.toFixed(0)+" oversold"}; if(k>80)return{vote:"SELL",reading:"%K "+k.toFixed(0)+" overbought"}; return{vote:"NEUTRAL",reading:"%K "+k.toFixed(0)}; }
+function vStochCross(c){ const p=14; const n=c.length; if(n<p+1)return{vote:"NEUTRAL",reading:"data kurang"}; const kRaw=[]; for(let i=p-1;i<n;i++){let hh=-Infinity,ll=Infinity;for(let j=i-p+1;j<=i;j++){if(c[j].high>hh)hh=c[j].high;if(c[j].low<ll)ll=c[j].low;} kRaw[i]=hh===ll?50:((c[i].close-ll)/(hh-ll))*100;} const ks=kRaw.filter(x=>x!==undefined); const ds=sma(ks,3).filter(x=>x!==undefined); if(ds.length<2||ks.length<2)return{vote:"NEUTRAL",reading:"data kurang"}; const k=ks[ks.length-1],d=ds[ds.length-1],kp=ks[ks.length-2],dp=ds[ds.length-2]; if(k<20&&k>d&&kp<=dp)return{vote:"BUY",reading:"%K cross up"}; if(k>80&&k<d&&kp>=dp)return{vote:"SELL",reading:"%K cross down"}; return{vote:"NEUTRAL",reading:"cross flat"}; }
+function vADX(c){ const p=14,n=c.length; if(n<p+2)return{vote:"NEUTRAL",reading:"data kurang"}; const tr=[],pdm=[],mdm=[]; for(let i=1;i<n;i++){const cc=c[i],pp=c[i-1];const up=cc.high-pp.high,dn=pp.low-cc.low;tr[i]=Math.max(cc.high-cc.low,Math.abs(cc.high-pp.close),Math.abs(cc.low-pp.close));pdm[i]=(up>dn&&up>0)?up:0;mdm[i]=(dn>up&&dn>0)?dn:0;} function W(a,len){const o=[];let s=0;for(let i=1;i<=len;i++)s+=a[i]||0;o[len]=s;for(let i=len+1;i<a.length;i++)o[i]=o[i-1]-o[i-1]/len+(a[i]||0);return o;} const trS=W(tr,p),pS=W(pdm,p),mS=W(mdm,p); const i=n-1; if(!trS[i])return{vote:"NEUTRAL",reading:"data kurang"}; const pDI=100*pS[i]/trS[i],mDI=100*mS[i]/trS[i]; const dx=100*Math.abs(pDI-mDI)/(pDI+mDI||1); let adx=dx; if(i>5){let s=dx,c2=1;for(let k=1;k<=5;k++){const j=i-k;if(!trS[j])continue;const pj=100*pS[j]/trS[j],mj=100*mS[j]/trS[j];s+=100*Math.abs(pj-mj)/(pj+mj||1);c2++;}adx=s/c2;} if(adx>20&&pDI>mDI)return{vote:"BUY",reading:"ADX "+adx.toFixed(0)+" naik"}; if(adx>20&&mDI>pDI)return{vote:"SELL",reading:"ADX "+adx.toFixed(0)+" turun"}; return{vote:"NEUTRAL",reading:"ADX "+adx.toFixed(0)+" lemah"}; }
+function vATR(c){ const n=c.length,p=14; if(n<p+2)return{vote:"NEUTRAL",reading:"data kurang"}; const atrAt=i=>{let s=0;for(let k=i-p+1;k<=i;k++){const cc=c[k],pp=c[k-1];s+=Math.max(cc.high-cc.low,Math.abs(cc.high-pp.close),Math.abs(cc.low-pp.close));}return s/p;}; const aN=atrAt(n-1),aP=atrAt(n-6); const body=c[n-1].close-c[n-1].open; if(aN>aP*1.05&&body>0)return{vote:"BUY",reading:"ATR ekspansi bullish"}; if(aN>aP*1.05&&body<0)return{vote:"SELL",reading:"ATR ekspansi bearish"}; return{vote:"NEUTRAL",reading:"ATR stabil"}; }
+function vATRComp(c){ const n=c.length,p=14; if(n<p+6)return{vote:"NEUTRAL",reading:"data kurang"}; const atrAt=i=>{let s=0;for(let k=i-p+1;k<=i;k++){const cc=c[k],pp=c[k-1];s+=Math.max(cc.high-cc.low,Math.abs(cc.high-pp.close),Math.abs(cc.low-pp.close));}return s/p;}; const aN=atrAt(n-1),aP=atrAt(n-6); if(aN<aP*0.7)return{vote:"NEUTRAL",reading:"ATR kompresi (squeeze)"}; return{vote:"NEUTRAL",reading:"ATR normal"}; }
+function vOBV(c){ const n=c.length; let obv=0; const s=[]; for(let i=1;i<n;i++){const cc=c[i],pp=c[i-1];if(cc.close>pp.close)obv+=cc.volume;else if(cc.close<pp.close)obv-=cc.volume;s[i]=obv;} const look=10,now=s[n-1],past=s[n-1-look]; if(now===undefined||past===undefined)return{vote:"NEUTRAL",reading:"data kurang"}; const slope=now-past; const av=c.slice(-look).reduce((a,x)=>a+x.volume,0)/look||1; const norm=slope/(av*look); if(norm>0.05)return{vote:"BUY",reading:"OBV akumulasi"}; if(norm<-0.05)return{vote:"SELL",reading:"OBV distribusi"}; return{vote:"NEUTRAL",reading:"OBV datar"}; }
+function vCVD(c){ const n=c.length,look=20,start=n-look; let cvd=0; for(let i=start;i<n;i++){const x=c[i];const r=Math.max(x.high-x.low,1e-9);cvd+=((x.close-x.open)/r)*x.volume;} const av=c.slice(start).reduce((a,x)=>a+x.volume,0)/look; const norm=av?cvd/(av*look):0; if(norm>0.15)return{vote:"BUY",reading:"tekanan beli"}; if(norm<-0.15)return{vote:"SELL",reading:"tekanan jual"}; return{vote:"NEUTRAL",reading:"flow seimbang"}; }
+function vVSA(c){ const n=c.length; const av=sma(c.map(x=>x.volume),20); const i=n-1,x=c[i]; const vr=av[i]?x.volume/av[i]:1; const r=Math.max(x.high-x.low,1e-9); const ratio=(x.close-x.open)/r; if(vr>1.5&&ratio>0.4)return{vote:"BUY",reading:"absorption buy"}; if(vr>1.5&&ratio<-0.4)return{vote:"SELL",reading:"absorption sell"}; if(vr<0.6&&ratio>0.3)return{vote:"SELL",reading:"no demand"}; if(vr<0.6&&ratio<-0.3)return{vote:"BUY",reading:"no supply"}; return{vote:"NEUTRAL",reading:"volume normal"}; }
+function vVolSpike(c){ const n=c.length; const av=sma(c.map(x=>x.volume),20); const i=n-1; if(av[i]===undefined)return{vote:"NEUTRAL",reading:"data kurang"}; const vr=c[i].volume/av[i]; const body=c[i].close-c[i].open; if(vr>2&&body>0)return{vote:"BUY",reading:"volume spike bullish"}; if(vr>2&&body<0)return{vote:"SELL",reading:"volume spike bearish"}; return{vote:"NEUTRAL",reading:"volume normal"}; }
+function vVolDry(c){ const n=c.length; const av=sma(c.map(x=>x.volume),20); const i=n-1; if(av[i]===undefined)return{vote:"NEUTRAL",reading:"data kurang"}; const vr=c[i].volume/av[i]; const body=c[i].close-c[i].open; if(vr<0.4&&body>0)return{vote:"SELL",reading:"no demand (volume kering)"}; if(vr<0.4&&body<0)return{vote:"BUY",reading:"no supply (volume kering)"}; return{vote:"NEUTRAL",reading:"volume normal"}; }
+function vCCI(c){ const p=20,n=c.length; if(n<p+1)return{vote:"NEUTRAL",reading:"data kurang"}; const tp=c.map(x=>(x.high+x.low+x.close)/3); const sm=sma(tp,p); const i=n-1; if(sm[i]===undefined)return{vote:"NEUTRAL",reading:"data kurang"}; let md=0; for(let k=i-p+1;k<=i;k++)md+=Math.abs(tp[k]-sm[i]); md/=p; if(md===0)return{vote:"NEUTRAL",reading:"flat"}; const cci=(tp[i]-sm[i])/(0.015*md); if(cci<-100)return{vote:"BUY",reading:"CCI "+cci.toFixed(0)+" oversold"}; if(cci>100)return{vote:"SELL",reading:"CCI "+cci.toFixed(0)+" overbought"}; return{vote:"NEUTRAL",reading:"CCI "+cci.toFixed(0)}; }
+function vWR(c){ const p=14,n=c.length; if(n<p)return{vote:"NEUTRAL",reading:"data kurang"}; let hh=-Infinity,ll=Infinity; for(let i=n-p;i<n;i++){if(c[i].high>hh)hh=c[i].high;if(c[i].low<ll)ll=c[i].low;} const cl=c[n-1].close; if(hh===ll)return{vote:"NEUTRAL",reading:"flat"}; const wr=((hh-cl)/(hh-ll))*-100; if(wr<-80)return{vote:"BUY",reading:"%R "+wr.toFixed(0)+" oversold"}; if(wr>-20)return{vote:"SELL",reading:"%R "+wr.toFixed(0)+" overbought"}; return{vote:"NEUTRAL",reading:"%R "+wr.toFixed(0)}; }
+function vMom(c){ const n=c.length; if(n<11)return{vote:"NEUTRAL",reading:"data kurang"}; const m=c[n-1].close-c[n-11].close; if(m>0)return{vote:"BUY",reading:"momentum positif"}; if(m<0)return{vote:"SELL",reading:"momentum negatif"}; return{vote:"NEUTRAL",reading:"momentum nol"}; }
+function vROC(c){ const n=c.length; if(n<13)return{vote:"NEUTRAL",reading:"data kurang"}; const roc=(c[n-1].close-c[n-13].close)/c[n-13].close*100; if(roc>1)return{vote:"BUY",reading:"ROC +"+roc.toFixed(1)+"%"}; if(roc<-1)return{vote:"SELL",reading:"ROC "+roc.toFixed(1)+"%"}; return{vote:"NEUTRAL",reading:"ROC "+roc.toFixed(1)+"%"}; }
+function vTRIX(c){ const cl=c.map(x=>x.close); const e1=ema(cl,15),e2=ema(e1.filter(x=>x!==undefined),15),e3=ema(e2.filter(x=>x!==undefined),15); const v=e3.filter(x=>x!==undefined); if(v.length<2)return{vote:"NEUTRAL",reading:"data kurang"}; const trix=(v[v.length-1]-v[v.length-2])/v[v.length-2]*100; if(trix>0)return{vote:"BUY",reading:"TRIX positif"}; if(trix<0)return{vote:"SELL",reading:"TRIX negatif"}; return{vote:"NEUTRAL",reading:"TRIX nol"}; }
+function vSAR(c){ const n=c.length; if(n<10)return{vote:"NEUTRAL",reading:"data kurang"}; let up=c[n-3].close>c[n-4].close; let sar=c[n-3].low; for(let i=n-2;i<n;i++){const x=c[i];if(up){sar=sar+0.02*(x.high-sar);if(x.low<sar){up=false;sar=x.high;}}else{sar=sar-0.02*(sar-x.low);if(x.high>sar){up=true;sar=x.low;}}} const price=c[n-1].close; if(up&&price>sar)return{vote:"BUY",reading:"SAR di bawah harga"}; if(!up&&price<sar)return{vote:"SELL",reading:"SAR di atas harga"}; return{vote:"NEUTRAL",reading:"SAR transisi"}; }
+function vIchimoku(c){ const n=c.length; if(n<52)return{vote:"NEUTRAL",reading:"data kurang"}; const hh=i=>{let h=-Infinity;for(let k=n-i;k<n;k++)if(c[k].high>h)h=c[k].high;return h;}; const ll=i=>{let l=Infinity;for(let k=n-i;k<n;k++)if(c[k].low<l)l=c[k].low;return l;}; const tenkan=(hh(9)+ll(9))/2; const kijun=(hh(26)+ll(26))/2; if(tenkan>kijun)return{vote:"BUY",reading:"Tenkan > Kijun"}; if(tenkan<kijun)return{vote:"SELL",reading:"Tenkan < Kijun"}; return{vote:"NEUTRAL",reading:"Tenkan = Kijun"}; }
+function vIchiCloud(c){ const n=c.length; if(n<52)return{vote:"NEUTRAL",reading:"data kurang"}; const hh=i=>{let h=-Infinity;for(let k=n-i;k<n;k++)if(c[k].high>h)h=c[k].high;return h;}; const ll=i=>{let l=Infinity;for(let k=n-i;k<n;k++)if(c[k].low<l)l=c[k].low;return l;}; const spanA=(hh(9)+ll(9)+hh(26)+ll(26))/4; const spanB=(hh(52)+ll(52))/2; const price=c[n-1].close; const top=Math.max(spanA,spanB),bot=Math.min(spanA,spanB); if(price>top)return{vote:"BUY",reading:"harga di atas cloud"}; if(price<bot)return{vote:"SELL",reading:"harga di bawah cloud"}; return{vote:"NEUTRAL",reading:"harga di dalam cloud"}; }
+function vKeltner(c){ const cl=c.map(x=>x.close); const e=ema(cl,20); const i=cl.length-1; const n=c.length; if(e[i]===undefined||n<21)return{vote:"NEUTRAL",reading:"data kurang"}; let sum=0; for(let k=n-20;k<n;k++){const x=c[k],p=c[k-1];sum+=Math.max(x.high-x.low,Math.abs(x.high-p.close),Math.abs(x.low-p.close));} const atr=sum/20; const up=e[i]+2*atr,lo=e[i]-2*atr; if(cl[i]>up)return{vote:"BUY",reading:"breakout upper Keltner"}; if(cl[i]<lo)return{vote:"SELL",reading:"breakout lower Keltner"}; return{vote:"NEUTRAL",reading:"di dalam Keltner"}; }
+function vDonchian(c){ const p=20,n=c.length; if(n<p+1)return{vote:"NEUTRAL",reading:"data kurang"}; let hh=-Infinity,ll=Infinity; for(let i=n-p-1;i<n-1;i++){if(c[i].high>hh)hh=c[i].high;if(c[i].low<ll)ll=c[i].low;} const cl=c[n-1].close; if(cl>hh)return{vote:"BUY",reading:"breakout Donchian high"}; if(cl<ll)return{vote:"SELL",reading:"breakout Donchian low"}; return{vote:"NEUTRAL",reading:"di dalam Donchian"}; }
+function vSupertrend(c){ const n=c.length,p=10; if(n<p+2)return{vote:"NEUTRAL",reading:"data kurang"}; let sum=0; for(let k=n-p;k<n;k++){const x=c[k],pp=c[k-1];sum+=Math.max(x.high-x.low,Math.abs(x.high-pp.close),Math.abs(x.low-pp.close));} const atr=sum/p; const hl2=(c[n-1].high+c[n-1].low)/2; const upper=hl2+3*atr,lower=hl2-3*atr; if(c[n-1].close>lower&&c[n-1].close>c[n-2].close)return{vote:"BUY",reading:"di atas Supertrend"}; if(c[n-1].close<upper&&c[n-1].close<c[n-2].close)return{vote:"SELL",reading:"di bawah Supertrend"}; return{vote:"NEUTRAL",reading:"Supertrend flat"}; }
+function vPivot(c){ const n=c.length; if(n<2)return{vote:"NEUTRAL",reading:"data kurang"}; const p=c[n-2]; const pivot=(p.high+p.low+p.close)/3; const price=c[n-1].close; if(price>pivot)return{vote:"BUY",reading:"di atas pivot"}; if(price<pivot)return{vote:"SELL",reading:"di bawah pivot"}; return{vote:"NEUTRAL",reading:"di pivot"}; }
+function vFib(c){ const p=20,n=c.length; if(n<p)return{vote:"NEUTRAL",reading:"data kurang"}; let hh=-Infinity,ll=Infinity; for(let i=n-p;i<n;i++){if(c[i].high>hh)hh=c[i].high;if(c[i].low<ll)ll=c[i].low;} const range=hh-ll; if(range===0)return{vote:"NEUTRAL",reading:"flat"}; const fib382=hh-range*0.382; const fib618=hh-range*0.618; const cl=c[n-1].close; if(cl>fib382)return{vote:"BUY",reading:"di atas Fib 38.2"}; if(cl<fib618)return{vote:"SELL",reading:"di bawah Fib 61.8"}; return{vote:"NEUTRAL",reading:"di area Fib"}; }
+function vEngulf(c){ const n=c.length; if(n<3)return{vote:"NEUTRAL",reading:"data kurang"}; const cur=c[n-1],prev=c[n-2]; const cb=cur.close-cur.open,pb=prev.close-prev.open; if(pb<0&&cb>0&&cur.close>prev.open&&cur.open<prev.close)return{vote:"BUY",reading:"bullish engulfing"}; if(pb>0&&cb<0&&cur.close<prev.open&&cur.open>prev.close)return{vote:"SELL",reading:"bearish engulfing"}; return{vote:"NEUTRAL",reading:"tidak ada engulfing"}; }
+function vPinBar(c){ const n=c.length; if(n<1)return{vote:"NEUTRAL",reading:"data kurang"}; const x=c[n-1]; const r=Math.max(x.high-x.low,1e-9); const body=x.close-x.open; const up=x.high-Math.max(x.open,x.close); const lo=Math.min(x.open,x.close)-x.low; if(lo>r*0.6&&body>-r*0.1)return{vote:"BUY",reading:"pin bar bawah"}; if(up>r*0.6&&body<r*0.1)return{vote:"SELL",reading:"pin bar atas"}; return{vote:"NEUTRAL",reading:"tidak ada pin bar"}; }
+function vDoji(c){ const n=c.length; if(n<1)return{vote:"NEUTRAL",reading:"data kurang"}; const x=c[n-1]; const r=Math.max(x.high-x.low,1e-9); const body=Math.abs(x.close-x.open); if(body<r*0.1)return{vote:"NEUTRAL",reading:"doji (indecision)"}; return{vote:"NEUTRAL",reading:"bukan doji"}; }
+function v3White(c){ const n=c.length; if(n<4)return{vote:"NEUTRAL",reading:"data kurang"}; const a=c[n-3],b=c[n-2],d=c[n-1]; if(a.close>a.open&&b.close>b.open&&d.close>d.open&&b.close>a.close&&d.close>b.close)return{vote:"BUY",reading:"3 white soldiers"}; return{vote:"NEUTRAL",reading:"bukan 3 white"}; }
+function v3Black(c){ const n=c.length; if(n<4)return{vote:"NEUTRAL",reading:"data kurang"}; const a=c[n-3],b=c[n-2],d=c[n-1]; if(a.close<a.open&&b.close<b.open&&d.close<d.open&&b.close<a.close&&d.close<b.close)return{vote:"SELL",reading:"3 black crows"}; return{vote:"NEUTRAL",reading:"bukan 3 black"}; }
+function vHammer(c){ const n=c.length; if(n<1)return{vote:"NEUTRAL",reading:"data kurang"}; const x=c[n-1]; const r=Math.max(x.high-x.low,1e-9); const body=Math.abs(x.close-x.open); const up=x.high-Math.max(x.open,x.close); const lo=Math.min(x.open,x.close)-x.low; if(lo>body*2&&up<body*0.5&&x.close>x.open)return{vote:"BUY",reading:"hammer"}; if(up>body*2&&lo<body*0.5&&x.close<x.open)return{vote:"SELL",reading:"shooting star"}; return{vote:"NEUTRAL",reading:"bukan hammer"}; }
+function vInside(c){ const n=c.length; if(n<2)return{vote:"NEUTRAL",reading:"data kurang"}; const cur=c[n-1],prev=c[n-2]; if(cur.high<prev.high&&cur.low>prev.low){if(cur.close>cur.open)return{vote:"BUY",reading:"inside bar bullish"}; if(cur.close<cur.open)return{vote:"SELL",reading:"inside bar bearish"};} return{vote:"NEUTRAL",reading:"bukan inside bar"}; }
+function vHHHL(c){ const n=c.length; if(n<5)return{vote:"NEUTRAL",reading:"data kurang"}; const h1=c[n-1].high>c[n-2].high&&c[n-2].high>c[n-3].high; const l1=c[n-1].low>c[n-2].low&&c[n-2].low>c[n-3].low; const lh=c[n-1].high<c[n-2].high&&c[n-2].high<c[n-3].high; const ll=c[n-1].low<c[n-2].low&&c[n-2].low<c[n-3].low; if(h1&&l1)return{vote:"BUY",reading:"higher high & higher low"}; if(lh&&ll)return{vote:"SELL",reading:"lower high & lower low"}; return{vote:"NEUTRAL",reading:"struktur campur"}; }
+function vSR(c){ const p=20,n=c.length; if(n<p)return{vote:"NEUTRAL",reading:"data kurang"}; let hh=-Infinity,ll=Infinity; for(let i=n-p;i<n;i++){if(c[i].high>hh)hh=c[i].high;if(c[i].low<ll)ll=c[i].low;} const cl=c[n-1].close; const range=hh-ll; if(range===0)return{vote:"NEUTRAL",reading:"flat"}; const pos=(cl-ll)/range; if(pos<0.15)return{vote:"BUY",reading:"dekat support"}; if(pos>0.85)return{vote:"SELL",reading:"dekat resistance"}; return{vote:"NEUTRAL",reading:"di tengah range"}; }
+function vGap(c){ const n=c.length; if(n<2)return{vote:"NEUTRAL",reading:"data kurang"}; const cur=c[n-1],prev=c[n-2]; if(cur.low>prev.high)return{vote:"BUY",reading:"gap up"}; if(cur.high<prev.low)return{vote:"SELL",reading:"gap down"}; return{vote:"NEUTRAL",reading:"tidak ada gap"}; }
+function vClosePos(c){ const n=c.length; if(n<1)return{vote:"NEUTRAL",reading:"data kurang"}; const x=c[n-1]; const r=Math.max(x.high-x.low,1e-9); const pos=(x.close-x.low)/r; if(pos>0.75)return{vote:"BUY",reading:"close di atas range"}; if(pos<0.25)return{vote:"SELL",reading:"close di bawah range"}; return{vote:"NEUTRAL",reading:"close di tengah"}; }
+function vTrendAlign(c){ const cl=c.map(x=>x.close); const e20=ema(cl,20),e50=ema(cl,50),e200=ema(cl,200); const i=cl.length-1; if(e20[i]===undefined||e50[i]===undefined||e200[i]===undefined)return{vote:"NEUTRAL",reading:"data kurang"}; if(e20[i]>e50[i]&&e50[i]>e200[i])return{vote:"BUY",reading:"EMA20>50>200 (bullish)"}; if(e20[i]<e50[i]&&e50[i]<e200[i])return{vote:"SELL",reading:"EMA20<50<200 (bearish)"}; return{vote:"NEUTRAL",reading:"EMA tidak selaras"}; }
+
+function analyze(candles){
+  const voters = [
+    {name:"EMA 20",sub:"trend",fn:vEMA20},
+    {name:"EMA 50",sub:"trend",fn:vEMA50},
+    {name:"EMA 100",sub:"trend",fn:vEMA100},
+    {name:"EMA 200",sub:"trend",fn:vEMA200},
+    {name:"SMA 20",sub:"trend",fn:vSMA20},
+    {name:"SMA 50",sub:"trend",fn:vSMA50},
+    {name:"SMA 200",sub:"trend",fn:vSMA200},
+    {name:"Cross 50/200",sub:"golden/death",fn:vCross},
+    {name:"RSI 14",sub:"momentum",fn:vRSI},
+    {name:"RSI 7",sub:"momentum",fn:vRSI7},
+    {name:"MACD",sub:"crossover",fn:vMACD},
+    {name:"MACD Hist",sub:"histogram",fn:vMACDHist},
+    {name:"Bollinger",sub:"bands",fn:vBB},
+    {name:"Bollinger %B",sub:"position",fn:vBBPercent},
+    {name:"Bollinger Width",sub:"squeeze",fn:vBBWidth},
+    {name:"Stoch %K",sub:"range",fn:vStochK},
+    {name:"Stoch Cross",sub:"cross",fn:vStochCross},
+    {name:"ADX + DI",sub:"trend strength",fn:vADX},
+    {name:"ATR Expansion",sub:"volatility",fn:vATR},
+    {name:"ATR Compression",sub:"squeeze",fn:vATRComp},
+    {name:"OBV",sub:"volume flow",fn:vOBV},
+    {name:"CVD Proxy",sub:"order flow",fn:vCVD},
+    {name:"VSA",sub:"absorption",fn:vVSA},
+    {name:"Volume Spike",sub:"volume",fn:vVolSpike},
+    {name:"Volume Drying",sub:"volume",fn:vVolDry},
+    {name:"CCI 20",sub:"cycle",fn:vCCI},
+    {name:"Williams %R",sub:"range",fn:vWR},
+    {name:"Momentum 10",sub:"momentum",fn:vMom},
+    {name:"ROC 12",sub:"rate of change",fn:vROC},
+    {name:"TRIX",sub:"triple EMA",fn:vTRIX},
+    {name:"Parabolic SAR",sub:"trend",fn:vSAR},
+    {name:"Ichimoku T/K",sub:"trend",fn:vIchimoku},
+    {name:"Ichimoku Cloud",sub:"cloud",fn:vIchiCloud},
+    {name:"Keltner",sub:"channel",fn:vKeltner},
+    {name:"Donchian",sub:"breakout",fn:vDonchian},
+    {name:"Supertrend",sub:"trend",fn:vSupertrend},
+    {name:"Pivot Point",sub:"level",fn:vPivot},
+    {name:"Fibonacci",sub:"retracement",fn:vFib},
+    {name:"Engulfing",sub:"pattern",fn:vEngulf},
+    {name:"Pin Bar",sub:"pattern",fn:vPinBar},
+    {name:"Doji",sub:"pattern",fn:vDoji},
+    {name:"3 White Soldiers",sub:"pattern",fn:v3White},
+    {name:"3 Black Crows",sub:"pattern",fn:v3Black},
+    {name:"Hammer/Star",sub:"pattern",fn:vHammer},
+    {name:"Inside Bar",sub:"pattern",fn:vInside},
+    {name:"HH/HL",sub:"structure",fn:vHHHL},
+    {name:"S/R Bounce",sub:"level",fn:vSR},
+    {name:"Gap",sub:"gap",fn:vGap},
+    {name:"Close Position",sub:"range",fn:vClosePos},
+    {name:"Trend Alignment",sub:"EMA align",fn:vTrendAlign},
+  ];
+
+  let buy=0, sell=0, neutral=0;
+  const results = voters.map(v => {
+    const r = v.fn(candles);
+    if(r.vote==="BUY") buy++;
+    else if(r.vote==="SELL") sell++;
+    else neutral++;
+    return {...v, ...r};
+  });
+
+  const active = buy + sell;
+  let signal = "NEUTRAL";
+  if(buy > sell) signal = "BUY";
+  else if(sell > buy) signal = "SELL";
+
+  const winning = signal==="BUY" ? buy : signal==="SELL" ? sell : 0;
+  const confidence = active > 0 ? winning / active : 0;
+
+  return {signal, buy, sell, neutral, active, total:voters.length, confidence, results};
+}
+
+function buildLevels(candles, signal){
+  const last=candles[candles.length-1];
+  const price=last.close;
+  const n=candles.length;
+  let sum=0,cnt=0;
+  for(let i=n-14;i<n;i++){ const c=candles[i], p=candles[i-1]; const tr=Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)); sum+=tr;cnt++; }
+  const atr=sum/cnt;
+  const digits = price >= 100 ? 2 : price >= 10 ? 3 : 5;
+  const fmt=v=>v.toLocaleString("en-US",{minimumFractionDigits:digits, maximumFractionDigits:digits});
+  if(signal==="BUY") return {price:fmt(price),entry:`${fmt(price-atr*0.3)} – ${fmt(price)}`,stop:fmt(price-atr*1.5),tp1:fmt(price+atr*1.5),tp2:fmt(price+atr*3)};
+  if(signal==="SELL") return {price:fmt(price),entry:`${fmt(price)} – ${fmt(price+atr*0.3)}`,stop:fmt(price+atr*1.5),tp1:fmt(price-atr*1.5),tp2:fmt(price-atr*3)};
+  return {price:fmt(price),entry:"—",stop:"—",tp1:"—",tp2:"—"};
+}
+
+/* ===== CHART ===== */
+const chartState = { rafId:null, phase:0, direction:0, color:"#8e8e98", glow:"rgba(142,142,152,.45)", fill:"rgba(142,142,152,.08)" };
+function setChartMode(signal){
+  if(signal==="BUY"){ chartState.direction=1; chartState.color="#4ade80"; chartState.glow="rgba(74,222,128,.6)"; chartState.fill="rgba(74,222,128,.1)"; }
+  else if(signal==="SELL"){ chartState.direction=-1; chartState.color="#f87171"; chartState.glow="rgba(248,113,113,.6)"; chartState.fill="rgba(248,113,113,.1)"; }
+  else { chartState.direction=0; chartState.color="#8e8e98"; chartState.glow="rgba(142,142,152,.45)"; chartState.fill="rgba(142,142,152,.08)"; }
+}
+function startChart(signal){
+  setChartMode(signal);
+  if(chartState.rafId) cancelAnimationFrame(chartState.rafId);
+  const canvas = $("chartCanvas"); const ctx = canvas.getContext("2d");
+  function resize(){ const rect=canvas.parentElement.getBoundingClientRect(); const dpr=window.devicePixelRatio||1; canvas.width=rect.width*dpr; canvas.height=rect.height*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); return {w:rect.width,h:rect.height}; }
+  let dims = resize(); window.addEventListener("resize",()=>{dims=resize();});
+  const N=160;
+  function draw(){
+    const {w,h}=dims; ctx.clearRect(0,0,w,h);
+    chartState.phase += 0.012 * (chartState.direction===0?0.6:1);
+    const innerH=h-36, midY=h/2;
+    const pts=[]; const dir=chartState.direction;
+    for(let i=0;i<N;i++){
+      const t=i/(N-1), x=t*w;
+      const slope=dir*0.85;
+      const baseY=midY - slope*(t-0.5)*innerH;
+      const wave1=Math.sin(t*8+chartState.phase*2)*(innerH*0.045);
+      const wave2=Math.sin(t*19+chartState.phase*3.3)*(innerH*0.018);
+      const wave3=Math.cos(t*31-chartState.phase*1.7)*(innerH*0.008);
+      const neutralNoise = dir===0 ? Math.sin(t*13+chartState.phase*2.2)*(innerH*0.06) : 0;
+      pts.push({x, y: baseY+wave1+wave2+wave3+neutralNoise});
+    }
+    ctx.beginPath(); ctx.moveTo(0,h); pts.forEach(p=>ctx.lineTo(p.x,p.y)); ctx.lineTo(w,h); ctx.closePath();
+    ctx.fillStyle=chartState.fill; ctx.fill();
+    ctx.lineJoin="round"; ctx.lineCap="round"; ctx.save(); ctx.shadowColor=chartState.glow; ctx.shadowBlur=14; ctx.strokeStyle=chartState.color; ctx.lineWidth=1.8;
+    ctx.beginPath(); pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y)); ctx.stroke(); ctx.restore();
+    const head=pts[pts.length-1];
+    ctx.save(); ctx.shadowColor=chartState.glow; ctx.shadowBlur=20; ctx.fillStyle=chartState.color;
+    ctx.beginPath(); ctx.arc(head.x-1,head.y,3.4,0,Math.PI*2); ctx.fill(); ctx.restore();
+    chartState.rafId = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+/* ===== RENDER ===== */
+function render(res, candles){
+  const sigEl=$("sigValue"); sigEl.textContent=res.signal; sigEl.className="sig-value "+res.signal.toLowerCase();
+
+  const sigSub = $("sigSub");
+  if(res.signal==="BUY") sigSub.textContent = "Bias bullish terdeteksi";
+  else if(res.signal==="SELL") sigSub.textContent = "Bias bearish terdeteksi";
+  else sigSub.textContent = "Tidak ada dominasi arah";
+
+  const confPct = res.active > 0 ? Math.round(res.confidence*100) : 0;
+  $("confNum").textContent = res.active > 0 ? confPct+"%" : "—";
+
+  // update ring
+  const ring = $("ringFg");
+  const circumference = 2 * Math.PI * 48;
+  ring.setAttribute("stroke-dasharray", `${(confPct/100)*circumference} ${circumference}`);
+  ring.className.baseVal = "ring-fg " + res.signal.toLowerCase();
+
+  $("tallyBuy").textContent = res.buy;
+  $("tallySell").textContent = res.sell;
+  $("tallyNeutral").textContent = res.neutral;
+
+  const lv=buildLevels(candles,res.signal);
+  $("lvlPrice").textContent=lv.price; $("lvlEntry").textContent=lv.entry; $("lvlStop").textContent=lv.stop; $("lvlTp1").textContent=lv.tp1; $("lvlTp2").textContent=lv.tp2;
+
+  $("voterList").innerHTML = res.results.map(r=>{
+    const cls = r.vote.toLowerCase();
+    return `<div class="voter-row"><div class="voter-name">${r.name}<small>${r.sub}</small></div><div class="voter-state">${r.reading}</div><div style="text-align:right"><span class="vote-pill ${cls}">${r.vote}</span></div></div>`;
+  }).join("");
+
+  $("indicatorCount").textContent = res.total + " indikator";
+
+  const badge=$("chartBadge"); badge.textContent=res.signal; badge.className="chart-badge "+res.signal.toLowerCase();
+  $("chartMode").textContent = res.signal==="BUY"?"Upward":res.signal==="SELL"?"Downward":"Sideways";
+  $("chartBias").textContent = `${res.buy}B / ${res.sell}S (netral ${res.neutral} diabaikan)`;
+  startChart(res.signal);
+}
+
+function showError(msg){
+  $("liveLabel").textContent = "ERROR";
+  $("sigValue").textContent = "—"; $("sigValue").className = "sig-value neutral";
+  $("sigSub").textContent = "Analisa gagal";
+  $("confNum").textContent = "!"; $("confNum").title = msg;
+  $("voterList").innerHTML = `<div style="padding:20px 26px;color:var(--sell);font-size:12px;line-height:1.6">⚠ ${msg}</div>`;
+  $("lvlPrice").textContent="—"; $("lvlEntry").textContent="—"; $("lvlStop").textContent="—"; $("lvlTp1").textContent="—"; $("lvlTp2").textContent="—";
+  $("tallyBuy").textContent="0"; $("tallySell").textContent="0"; $("tallyNeutral").textContent="0";
+  $("ringFg").setAttribute("stroke-dasharray", "0 302");
+  $("ringFg").className.baseVal = "ring-fg neutral";
+}
+
+/* ===== RUN ===== */
+async function run(){
+  const btn = $("go");
+  const overlay = $("loadingOverlay");
+  const symbol = $("symbol").value;
+  const tf = $("tf").value;
+  if(!symbol) return;
+  btn.disabled = true;
+  overlay.classList.add("active");
+  $("liveLabel").textContent = "ANALYZING...";
+  try {
+    const candles = await getRealCandles(symbol, tf);
+    const res = analyze(candles);
+    render(res, candles);
+    $("liveLabel").textContent = "LIVE · " + symbol + " " + tf;
+  } catch(e) {
+    console.error("API error:", e);
+    showError(e.message);
+  } finally {
+    overlay.classList.remove("active");
+    btn.disabled = false;
+  }
+}
+
+/* ===== INIT ===== */
+function buildPairSelect(filter=""){
+  const sel = $("symbol"); const q = filter.trim().toUpperCase(); const prev = sel.value || "EURUSD";
+  sel.innerHTML = ""; let firstOption=null, hasAny=false;
+  for(const group in PAIRS){
+    const items = PAIRS[group].filter(p => !q || p.includes(q));
+    if(items.length===0) continue; hasAny=true;
+    const og = document.createElement("optgroup"); og.label=group;
+    items.forEach(p=>{ const opt=document.createElement("option"); opt.value=p; opt.textContent=p; og.appendChild(opt); if(!firstOption) firstOption=p; });
+    sel.appendChild(og);
+  }
+  if(!hasAny){ const opt=document.createElement("option"); opt.value=""; opt.textContent="— tidak ada hasil —"; sel.appendChild(opt); return; }
+  const exists = [...sel.querySelectorAll("option")].some(o=>o.value===prev);
+  sel.value = exists ? prev : firstOption;
+}
+
+buildPairSelect();
+$("pairSearch").addEventListener("input", e => buildPairSelect(e.target.value));
+$("go").addEventListener("click", run);
+window.addEventListener("load", () => { /* tidak auto-run agar hemat kuota */ });
+</script>
+</body>
+</html>
